@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import emailjs from "@emailjs/browser";
 import heroImage from "../assets/nn.png";
 import nicepic from "../assets/newpic.png";
 import airlinersLogo from "../assets/AirlinersLogo.png";
@@ -20,11 +19,7 @@ const PROVINCES = [
   "Yukon",
 ];
 
-const SERVICE_ID = "service_h8axa3d";
-const TEMPLATE_ID = "template_k043t6e";
-const PUBLIC_KEY = "S7Z6y6C-8ov0YOqoa";
-// EmailJS tip: set the template recipient to marketing@airliners.ca.
-// Subject suggestion: "New Agent Application: {{full_name}} - {{city}}".
+const EMAIL_ENDPOINT = "/.netlify/functions/send-registration";
 
 const initialFormState = {
   full_name: "",
@@ -108,19 +103,25 @@ export default function AgentRegistrationForm() {
 
     try {
       console.log("Agent registration form data:", formData);
-      await emailjs.sendForm(
-        SERVICE_ID,
-        TEMPLATE_ID,
-        formRef.current,
-        PUBLIC_KEY
-      );
+      const response = await fetch(EMAIL_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+
+      if (!response.ok) {
+        const errorPayload = await response.json().catch(() => ({}));
+        throw new Error(errorPayload.error || "Unable to send form.");
+      }
+
       setIsSubmitted(true);
       setFormData(initialFormState);
     } catch (error) {
-      console.error("EmailJS error:", error?.text || error);
+      console.error("SendGrid error:", error?.message || error);
       setErrors((prev) => ({
         ...prev,
-        submit: "Something went wrong. Please try again in a moment.",
+        submit:
+          error?.message || "Something went wrong. Please try again in a moment.",
       }));
     } finally {
       setIsSending(false);
